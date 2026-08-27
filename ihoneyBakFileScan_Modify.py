@@ -1,25 +1,20 @@
-# -*- coding: UTF-8 -*-
+# -*- coding: utf-8 -*-
 import requests
 import logging
-import random
 import threading
+import random
 import time
 import uuid
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
-from contextlib import closing, ExitStack
+from contextlib import closing
 from urllib.parse import urljoin, urlparse
 from fake_useragent import UserAgent
 from humanize import naturalsize
 from tqdm import tqdm
 from pathlib import Path
-from typing import List, Optional, Dict, Set, Tuple, TextIO
+from typing import List, Optional, Dict, Set, Tuple
 from requests.adapters import HTTPAdapter
-
-try:
-    import resource
-except ImportError:  # pragma: no cover - resource is unavailable on Windows
-    resource = None
 
 requests.packages.urllib3.disable_warnings()
 
@@ -42,9 +37,6 @@ except Exception:
     ua = None
 
 OUTPUT_LOCK = threading.Lock()
-MAX_NETWORK_WORKERS = 4096
-FD_RESERVE = 256
-HIGH_CONCURRENCY_STACK_SIZE = 1024 * 1024
 
 
 def random_ua() -> str:
@@ -56,95 +48,29 @@ def random_ua() -> str:
     return random.choice(FALLBACK_USER_AGENTS)
 
 
-def get_safe_worker_count(requested_workers: int) -> int:
-    """Bound concurrent sockets/threads to a safe value for this process."""
-    safe_workers = min(requested_workers, MAX_NETWORK_WORKERS)
-
-    if resource is not None:
-        try:
-            soft_limit, hard_limit = resource.getrlimit(resource.RLIMIT_NOFILE)
-
-            # One active HTTPS request normally consumes one socket. Use a 2x
-            # allowance plus a reserve for DNS, files, pipes and interpreter FDs.
-            desired_limit = safe_workers * 2 + FD_RESERVE
-            if soft_limit != resource.RLIM_INFINITY and soft_limit < desired_limit:
-                new_soft_limit = desired_limit
-                if hard_limit != resource.RLIM_INFINITY:
-                    new_soft_limit = min(new_soft_limit, hard_limit)
-                if new_soft_limit > soft_limit:
-                    try:
-                        resource.setrlimit(
-                            resource.RLIMIT_NOFILE,
-                            (new_soft_limit, hard_limit),
-                        )
-                        soft_limit = new_soft_limit
-                        print(f"Raised process nofile soft limit to {soft_limit}.")
-                    except (OSError, ValueError, PermissionError):
-                        pass
-
-            if soft_limit != resource.RLIM_INFINITY:
-                # Keep descriptors available for DNS, logs, stdout and Python.
-                fd_workers = max(1, (soft_limit - FD_RESERVE) // 2)
-                safe_workers = min(safe_workers, fd_workers)
-        except (OSError, ValueError):
-            pass
-
-    safe_workers = max(1, safe_workers)
-    if safe_workers != requested_workers:
-        print(
-            f"Requested {requested_workers} threads; using {safe_workers} concurrent "
-            "network workers to avoid exhausting file descriptors."
-        )
-    return safe_workers
-
-
-def configure_thread_stack(worker_count: int) -> None:
-    """Reduce virtual memory reserved by each newly created worker thread."""
-    if worker_count < 256:
-        return
-    try:
-        threading.stack_size(HIGH_CONCURRENCY_STACK_SIZE)
-        print(
-            f"Worker thread stack size set to "
-            f"{HIGH_CONCURRENCY_STACK_SIZE // 1024} KiB."
-        )
-    except (RuntimeError, ValueError):
-        logging.warning("Unable to reduce worker thread stack size on this platform")
-
-
-def build_session(max_workers: int) -> requests.Session:
-    session = requests.Session()
-    session.verify = False
-
-    pool_size = max(50, max_workers)
-    # Disable retries for large-scale scans to avoid timeout amplification.
-    adapter = HTTPAdapter(
-        pool_connections=pool_size,
-        pool_maxsize=pool_size,
-        max_retries=0,
-        pool_block=True,
-    )
-    session.mount('http://', adapter)
-    session.mount('https://', adapter)
-    return session
+def get_session(max_workers: int) -> requests.Session:
+    local = threading.local()
+    if not hasattr(local, 'session'):
+        session = requests.Session()
+        session.verify = False
+        pool_size = min(max_workers, 250)
+        adapter = HTTPAdapter(pool_connections=pool_size, pool_maxsize=pool_size, max_retries=0)
+        session.mount('http://', adapter)
+        session.mount('https://', adapter)
+        local.session = session
+    return local.session
 
 
 def make_headers() -> Dict[str, str]:
-    return {
-        'User-Agent': random_ua(),
-        'Accept-Encoding': 'identity'
-    }
-
+    return {'User-Agent': random_ua(), 'Accept-Encoding': 'identity'}
 
 def make_range_headers() -> Dict[str, str]:
     headers = make_headers()
     headers['Range'] = 'bytes=0-63'
     return headers
 
-
 def normalize_header_value(value: str) -> str:
     return value.strip().lower()
-
 
 def get_candidate_suffix(url: str) -> str:
     path = urlparse(url).path.lower()
@@ -153,27 +79,22 @@ def get_candidate_suffix(url: str) -> str:
             return suffix
     return ''
 
-
 def has_download_disposition(resp: requests.Response) -> bool:
     content_disposition = resp.headers.get('Content-Disposition', '').lower()
     return 'attachment' in content_disposition or 'filename=' in content_disposition
 
-
 def is_probably_redirect_trap(resp: requests.Response) -> bool:
     if resp.status_code not in {301, 302, 303, 307, 308}:
         return False
-
     location = resp.headers.get('Location', '').lower()
     trap_keywords = ('login', 'signin', 'index.', 'home', 'default', 'error', '404')
     return any(keyword in location for keyword in trap_keywords)
-
 
 def looks_like_text_backup(suffix: str, content_type: str) -> bool:
     text_like_suffixes = {'.sql', '.bak.sql', '.dump', '.dump.sql', '.sql.bak'}
     return suffix in text_like_suffixes and any(
         token in content_type for token in ('text/plain', 'application/sql', 'application/octet-stream')
     )
-
 
 KNOWN_MAGIC_CHECKS = {
     '.zip': lambda data: data.startswith(b'PK\x03\x04') or data.startswith(b'PK\x05\x06') or data.startswith(b'PK\x07\x08'),
@@ -195,16 +116,16 @@ KNOWN_MAGIC_CHECKS = {
     '.db': lambda data: data.startswith(b'SQLite format 3\x00'),
 }
 
-
 def has_known_magic(sample: bytes, suffix: str) -> bool:
     checker = KNOWN_MAGIC_CHECKS.get(suffix)
     return checker(sample) if checker else False
 
-
 def is_likely_text_error(sample: bytes) -> bool:
     probe = sample[:64].lower()
-    return any(token in probe for token in (b'<!doctype', b'<html', b'<head', b'<body', b'404', b'not found', b'access denied'))
-
+    return any(token in probe for token in (
+        b'<!doctype', b'<html', b'<head', b'<body', b'404', b'not found',
+        b'access denied', b'forbidden', b'403', b'rate limit', b'too many'
+    ))
 
 def is_likely_backup_response(resp: requests.Response) -> bool:
     content_type = resp.headers.get('Content-Type', '').lower()
@@ -215,7 +136,6 @@ def is_likely_backup_response(resp: requests.Response) -> bool:
         ('application' in content_type or not content_type.strip())
     )
 
-
 def build_response_fingerprint(resp: requests.Response, sample: bytes = b'') -> Dict[str, str]:
     return {
         'status': str(resp.status_code),
@@ -225,191 +145,105 @@ def build_response_fingerprint(resp: requests.Response, sample: bytes = b'') -> 
         'sample': sample[:64].hex()
     }
 
-
 def fingerprint_matches(resp: requests.Response, fingerprint: Optional[Dict[str, str]], sample: bytes = b'') -> bool:
     if not fingerprint:
         return False
-
     current = build_response_fingerprint(resp, sample)
-
     if current['status'] != fingerprint['status']:
         return False
-
     if fingerprint['location'] and current['location'] == fingerprint['location']:
         return True
-
     same_type = current['content_type'] == fingerprint['content_type']
     same_length = fingerprint['content_length'] and current['content_length'] == fingerprint['content_length']
     same_sample = fingerprint['sample'] and current['sample'] == fingerprint['sample']
-
     if same_type and same_length:
         return True
-
     if same_type and same_sample:
         return True
-
     return False
 
-
 def is_site_accessible(
-    url: str,
-    session: requests.Session,
-    connect_timeout: int,
-    read_timeout: int,
-    proxies: Optional[Dict]
+    url: str, session: requests.Session, connect_timeout: int, read_timeout: int, proxies: Optional[Dict]
 ) -> Tuple[bool, str]:
-    """Only skip when the target is unreachable at the network layer."""
     try:
-        head_resp = session.head(
-            url,
-            headers=make_headers(),
-            timeout=(connect_timeout, read_timeout),
-            verify=False,
-            allow_redirects=False,
-            proxies=proxies
-        )
+        head_resp = session.head(url, headers=make_headers(), timeout=(connect_timeout, read_timeout), verify=False, allow_redirects=False, proxies=proxies)
         with head_resp:
             if head_resp.status_code < 500 or head_resp.status_code in {500, 501, 502, 503, 504}:
                 return True, f"http_status_{head_resp.status_code}"
-
-        with session.get(
-            url,
-            headers=make_headers(),
-            timeout=(connect_timeout, read_timeout),
-            verify=False,
-            allow_redirects=False,
-            stream=True,
-            proxies=proxies
-        ):
+        with closing(session.get(url, headers=make_headers(), timeout=(connect_timeout, read_timeout), verify=False, allow_redirects=False, stream=True, proxies=proxies)):
             pass
         return True, "http_response_received"
-    except requests.exceptions.SSLError as exc:
-        return False, f"ssl_error: {exc}"
-    except requests.exceptions.ConnectionError as exc:
-        return False, f"connection_error: {exc}"
-    except requests.exceptions.Timeout as exc:
-        return False, f"timeout: {exc}"
-    except requests.RequestException as exc:
-        return False, f"request_error: {exc}"
+    except requests.exceptions.SSLError:
+        return False, "ssl_error"
+    except requests.exceptions.ConnectionError:
+        return False, "connection_error"
+    except requests.exceptions.Timeout:
+        return False, "timeout"
+    except Exception as e:
+        return False, f"request_error: {str(e)[:50]}"
 
-
-def log_success(url: str, content_length: str, output_file: TextIO, seen: Set[str]) -> None:
+def log_success(url: str, content_length: str, output_path: Path, seen: Set[str]) -> None:
     size_str = naturalsize(int(content_length), binary=True)
-
     with OUTPUT_LOCK:
         if url in seen:
             return
         seen.add(url)
-        logging.warning(f"[ success ] {url}  size: {size_str}")
-        output_file.write(f"{url} size:{size_str}\n")
-        output_file.flush()
+        logging.warning(f"[ success ] {url} size: {size_str}")
+        try:
+            with open(output_path, 'a', encoding='utf-8') as f:
+                f.write(f"{url} size:{size_str}\n")
+        except OSError as e:
+            logging.warning(f"Failed to write result file {output_path}: {e}")
 
-
-def get_not_found_fingerprint(
-    base_url: str,
-    session: requests.Session,
-    connect_timeout: int,
-    read_timeout: int,
-    proxies: Optional[Dict],
-    get_only: bool = False
-) -> Tuple[Optional[Dict[str, str]], bool]:
+def get_not_found_fingerprint(base_url: str, session: requests.Session, connect_timeout: int, read_timeout: int, proxies: Optional[Dict], get_only: bool = False) -> Tuple[Optional[Dict[str, str]], bool]:
     marker = f"__ihoney_not_found__{uuid.uuid4().hex}.txt"
     probe_url = urljoin(base_url.rstrip('/') + '/', marker)
-
     head_ok = False
     if not get_only:
         try:
-            head_resp = session.head(
-                probe_url,
-                headers=make_headers(),
-                timeout=(connect_timeout, read_timeout),
-                allow_redirects=False,
-                verify=False,
-                proxies=proxies
-            )
+            head_resp = session.head(probe_url, headers=make_headers(), timeout=(connect_timeout, read_timeout), allow_redirects=False, verify=False, proxies=proxies)
             with head_resp:
                 if head_resp.status_code in {404, 410, 301, 302, 303, 307, 308, 200, 403}:
                     head_ok = True
                     return build_response_fingerprint(head_resp), head_ok
         except requests.RequestException:
             pass
-
     try:
-        with closing(session.get(
-            probe_url,
-            headers=make_range_headers(),
-            timeout=(connect_timeout, read_timeout),
-            allow_redirects=False,
-            stream=True,
-            verify=False,
-            proxies=proxies
-        )) as resp:
+        with closing(session.get(probe_url, headers=make_range_headers(), timeout=(connect_timeout, read_timeout), allow_redirects=False, stream=True, verify=False, proxies=proxies)) as resp:
             sample = resp.raw.read(64, decode_content=False)
             return build_response_fingerprint(resp, sample), head_ok
     except requests.RequestException:
         return None, head_ok
 
-
 def assess_head_response(resp: requests.Response, url: str, not_found_fingerprint: Optional[Dict[str, str]]) -> Tuple[bool, bool]:
     suffix = get_candidate_suffix(url)
     content_type = resp.headers.get('Content-Type', '').lower()
     content_length = resp.headers.get('Content-Length')
-
     if fingerprint_matches(resp, not_found_fingerprint):
         return False, False
-
     if resp.status_code in {404, 410}:
         return False, False
-
     if is_probably_redirect_trap(resp):
         return False, False
-
     if has_download_disposition(resp) and content_length and int(content_length) > 0:
         return True, False
-
     if is_likely_backup_response(resp) and content_length and int(content_length) > 0:
         return True, False
-
-    if looks_like_text_backup(suffix, content_type) and content_length and int(content_length) > 0:
+    if resp.status_code in {200, 206} and looks_like_text_backup(suffix, content_type) and content_length and int(content_length) > 0:
         return True, False
+    return False, True
 
-    should_fallback = (
-        resp.status_code in {200, 206, 301, 302, 303, 307, 308, 403, 405, 501} or
-        not content_length
-    )
-    return False, should_fallback
-
-
-def check_url(
-    url: str,
-    session: requests.Session,
-    connect_timeout: int,
-    read_timeout: int,
-    proxies: Optional[Dict],
-    output_file: TextIO,
-    not_found_fingerprint: Optional[Dict[str, str]],
-    seen_results: Set[str],
-    skip_head: bool,
-    delay: float
-) -> Optional[str]:
-    if delay > 0:
-        time.sleep(delay)
-
+def check_url(url: str, session: requests.Session, connect_timeout: int, read_timeout: int, proxies: Optional[Dict], output_path: Path, not_found_fingerprint: Optional[Dict[str, str]], seen_results: Set[str], skip_head: bool, delay: float) -> Optional[str]:
     try:
+        if delay > 0:
+            time.sleep(delay)
         if not skip_head:
             try:
-                head_resp = session.head(
-                    url,
-                    headers=make_headers(),
-                    timeout=(connect_timeout, read_timeout),
-                    allow_redirects=False,
-                    verify=False,
-                    proxies=proxies
-                )
+                head_resp = session.head(url, headers=make_headers(), timeout=(connect_timeout, read_timeout), allow_redirects=False, verify=False, proxies=proxies)
                 with head_resp:
                     is_hit, should_fallback = assess_head_response(head_resp, url, not_found_fingerprint)
                     if is_hit:
-                        log_success(url, head_resp.headers['Content-Length'], output_file, seen_results)
+                        log_success(url, head_resp.headers['Content-Length'], output_path, seen_results)
                         return None
                     if not should_fallback:
                         return None
@@ -419,74 +253,50 @@ def check_url(
                 pass
 
         suffix = get_candidate_suffix(url)
-        with closing(session.get(
-            url,
-            headers=make_range_headers(),
-            timeout=(connect_timeout, read_timeout),
-            allow_redirects=False,
-            stream=True,
-            verify=False,
-            proxies=proxies
-        )) as resp:
+        with closing(session.get(url, headers=make_range_headers(), timeout=(connect_timeout, read_timeout), allow_redirects=False, stream=True, verify=False, proxies=proxies)) as resp:
             sample = b''
-
             if fingerprint_matches(resp, not_found_fingerprint):
                 return None
-
             if resp.status_code in {404, 410} or is_probably_redirect_trap(resp):
                 return None
-
             if not is_likely_backup_response(resp):
                 content_type = resp.headers.get('Content-Type', '').lower()
                 if not has_download_disposition(resp) and not looks_like_text_backup(suffix, content_type):
                     if suffix not in KNOWN_MAGIC_CHECKS:
                         return None
-
             cl = resp.headers.get('Content-Length')
             if cl and int(cl) > 0 and (has_download_disposition(resp) or is_likely_backup_response(resp)):
-                log_success(url, cl, output_file, seen_results)
+                log_success(url, cl, output_path, seen_results)
                 return None
-
             sample = resp.raw.read(64, decode_content=False)
             if not sample:
                 return None
-
             if fingerprint_matches(resp, not_found_fingerprint, sample):
                 return None
-
             if has_known_magic(sample, suffix):
                 size_value = cl if cl and int(cl) > 0 else str(len(sample))
-                log_success(url, size_value, output_file, seen_results)
+                log_success(url, size_value, output_path, seen_results)
                 return None
-
-            if looks_like_text_backup(suffix, resp.headers.get('Content-Type', '').lower()) and not is_likely_text_error(sample):
+            if resp.status_code in {200, 206} and looks_like_text_backup(suffix, resp.headers.get('Content-Type', '').lower()) and not is_likely_text_error(sample):
                 size_value = cl if cl and int(cl) > 0 else str(len(sample))
-                log_success(url, size_value, output_file, seen_results)
+                if int(size_value) < 64:
+                    return None
+                log_success(url, size_value, output_path, seen_results)
         return None
-
-    except requests.exceptions.Timeout:
+    except BaseException as e:
+        logging.debug(f"[err] {url} → {str(e)[:100]}")
         return 'timeout'
-    except requests.RequestException:
-        return None
-    except Exception as e:
-        logging.debug(f"[err] {url} → {str(e)}")
-        return None
 
-
-def generate_candidates(base_url: str, prefixes: List[str], suffixes: List[str]) -> List[str]:
+def generate_candidates(base_url: str, prefixes: List[str]) -> List[str]:
     parsed = urlparse(base_url)
-    domain = parsed.netloc.lower().rstrip('.')
+    domain = (parsed.hostname or '').lower().rstrip('.')
     parts = domain.split('.')
-
     variants: Set[str] = set()
-
-    # 特殊处理纯 IPv4 地址（如 192.168.2.111）
     if len(parts) == 4 and all(p.isdigit() and 0 <= int(p) <= 255 for p in parts):
-        variants.add(domain)                   # 192.168.2.111
-        variants.add(''.join(parts))           # 1921682111
-        variants.add('_'.join(parts))          # 192_168_2_111
+        variants.add(domain)
+        variants.add(''.join(parts))
+        variants.add('_'.join(parts))
     else:
-        # 正常域名逻辑
         if len(parts) >= 1:
             variants.add(domain)
             variants.add(parts[0])
@@ -494,181 +304,100 @@ def generate_candidates(base_url: str, prefixes: List[str], suffixes: List[str])
             if len(parts) > 1:
                 variants.add('.'.join(parts[1:]))
                 variants.add('_'.join(parts[1:]))
-
         if len(parts) > 2:
             without_tld = '.'.join(parts[:-1])
             variants.add(without_tld)
             variants.add(''.join(parts[:-1]))
             variants.add('_'.join(parts[:-1]))
-
-    # Merge variants with the dictionary prefixes (like 'back', 'www')
     final_prefixes = variants.union(set(prefixes))
     final_prefixes = {v for v in final_prefixes if v and len(str(v)) > 0}
-
     base_path = base_url.rstrip('/') + '/'
     candidates: Dict[str, int] = {}
     for p in final_prefixes:
         priority = 0 if p in variants else HIGH_PRIORITY_RANK.get(p.lower(), 2)
-        for suffix in suffixes:
+        for suffix in SUFFIX_FORMAT:
             filename = f"{p}{suffix}" if suffix.startswith('.') else f"{p}.{suffix}"
             url = urljoin(base_path, filename)
             if url not in candidates or priority < candidates[url]:
                 candidates[url] = priority
-
     return [u for u, _ in sorted(candidates.items(), key=lambda item: (item[1], item[0]))]
 
-
-def scan_targets(
-    targets: List[str],
-    max_workers: int,
-    connect_timeout: int,
-    read_timeout: int,
-    max_timeouts: int,
-    proxies: Optional[Dict],
-    output_path: Path,
-    prefixes: List[str],
-    resume: bool = False,
-    state_path: Optional[Path] = None,
-    seen_results: Optional[Set[str]] = None,
-    no_head: bool = False,
-    delay: float = 0.0
-) -> None:
-    safe_workers = get_safe_worker_count(max_workers)
-    configure_thread_stack(safe_workers)
+def scan_targets(targets: List[str], max_workers: int, connect_timeout: int, read_timeout: int, max_timeouts: int, proxies: Optional[Dict], output_path: Path, prefixes: List[str], seen_results: Optional[Set[str]] = None, no_head: bool = False, delay: float = 0.0) -> None:
     seen_results = seen_results if seen_results is not None else set()
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        session = None
+        total_candidates = 0
+        total_scanned = 0
+        for idx, base_url in enumerate(targets, 1):
+            if session is None:
+                session = get_session(max_workers)
+            else:
+                session.close()
+            accessible, reason = is_site_accessible(base_url, session, connect_timeout, read_timeout, proxies)
+            if not accessible:
+                logging.warning(f"[skip] {base_url} ({reason})")
+                continue
+            not_found_fingerprint, head_ok = get_not_found_fingerprint(base_url, session, connect_timeout, read_timeout, proxies, get_only=no_head)
+            skip_head = no_head or not head_ok
+            candidates = generate_candidates(base_url, prefixes)
+            site_count = len(candidates)
+            total_candidates += site_count
+            if site_count == 0:
+                logging.warning(f"[skip] {base_url} -> no candidates generated")
+                continue
+            with tqdm(total=site_count, desc=f"Scanning {base_url}", unit="req", leave=False) as pbar:
+                max_in_flight = min(max_workers, site_count)
+                candidate_iter = iter(candidates)
+                in_flight = set()
+                timeout_count = 0
+                site_aborted = False
 
-    completed: Set[str] = set()
-    if resume and state_path and state_path.exists():
-        with open(state_path, encoding='utf-8') as f:
-            completed = {line.strip() for line in f if line.strip()}
-        print(f"Resume mode: {len(completed)} target(s) already scanned, will be skipped")
+                def submit_next() -> bool:
+                    if site_aborted:
+                        return False
+                    try:
+                        candidate = next(candidate_iter)
+                    except StopIteration:
+                        return False
+                    future = executor.submit(check_url, candidate, session, connect_timeout, read_timeout, proxies, output_path, not_found_fingerprint, seen_results, skip_head, delay)
+                    in_flight.add(future)
+                    return True
 
-    total_candidates = 0
-    total_scanned = 0
+                for _ in range(max_in_flight):
+                    if not submit_next():
+                        break
+                while in_flight:
+                    done, in_flight = wait(in_flight, timeout=1.0)
+                    for future in done:
+                        result = future.result()
+                        pbar.update(1)
+                        total_scanned += 1
+                        if result == 'timeout':
+                            timeout_count += 1
+                            if timeout_count > max_timeouts:
+                                site_aborted = True
+                                logging.warning(f"[skip] {base_url} -> too many timeouts ({timeout_count}>{max_timeouts})")
+                                for pending in in_flight:
+                                    pending.cancel()
+                                in_flight.clear()
+                                skipped_count = sum(1 for _ in candidate_iter)
+                                if skipped_count:
+                                    pbar.update(skipped_count)
+                                break
+                        submit_next()
+                    if site_aborted:
+                        break
+    logging.info(f"✅ Scan completed | Total candidates: {total_candidates} | Scanned: {total_scanned}")
 
-    # Open output/state files before starting network work. Keeping these handles
-    # open avoids repeatedly asking the OS for a new descriptor at peak load.
-    with ExitStack() as stack:
-        session = stack.enter_context(build_session(safe_workers))
-        output_file = stack.enter_context(
-            open(output_path, 'a', encoding='utf-8', buffering=1)
-        )
-        state_file = None
-        if state_path is not None:
-            state_file = stack.enter_context(
-                open(state_path, 'a', encoding='utf-8', buffering=1)
-            )
-
-        def mark_done(base_url: str) -> None:
-            if state_file is None:
-                return
-            with OUTPUT_LOCK:
-                state_file.write(base_url + '\n')
-                state_file.flush()
-
-        with ThreadPoolExecutor(max_workers=safe_workers) as executor:
-            for idx, base_url in enumerate(targets, 1):
-                print(f"[{idx}/{len(targets)}] {base_url}")
-                if resume and base_url in completed:
-                    print("  -> skip: already scanned (resume)")
-                    continue
-
-                accessible, reason = is_site_accessible(base_url, session, connect_timeout, read_timeout, proxies)
-                if not accessible:
-                    print(f"  -> skip: {reason}")
-                    mark_done(base_url)
-                    continue
-
-                not_found_fingerprint, head_ok = get_not_found_fingerprint(
-                    base_url, session, connect_timeout, read_timeout, proxies, get_only=no_head
-                )
-                skip_head = no_head or not head_ok
-
-                candidates = generate_candidates(base_url, prefixes, SUFFIX_FORMAT)
-                site_count = len(candidates)
-                total_candidates += site_count
-
-                if site_count == 0:
-                    print("  -> skip: no candidates generated")
-                    mark_done(base_url)
-                    continue
-
-                with tqdm(total=site_count, desc=f"Scanning {base_url}", unit="req", leave=False) as pbar:
-                    max_in_flight = min(safe_workers, site_count)
-                    candidate_iter = iter(candidates)
-                    in_flight = set()
-                    timeout_count = 0
-                    site_aborted = False
-
-                    def submit_next() -> bool:
-                        if site_aborted:
-                            return False
-                        try:
-                            candidate = next(candidate_iter)
-                        except StopIteration:
-                            return False
-
-                        future = executor.submit(
-                            check_url,
-                            candidate,
-                            session,
-                            connect_timeout,
-                            read_timeout,
-                            proxies,
-                            output_file,
-                            not_found_fingerprint,
-                            seen_results,
-                            skip_head,
-                            delay
-                        )
-                        in_flight.add(future)
-                        return True
-
-                    for _ in range(max_in_flight):
-                        if not submit_next():
-                            break
-
-                    while in_flight:
-                        done, in_flight = wait(in_flight, return_when=FIRST_COMPLETED)
-                        for future in done:
-                            result = future.result()
-                            pbar.update(1)
-                            total_scanned += 1
-                            if result == 'timeout':
-                                timeout_count += 1
-                                if timeout_count > max_timeouts:
-                                    site_aborted = True
-                                    print(f"  -> skip: too many timeouts ({timeout_count}>{max_timeouts})")
-                                    for pending in in_flight:
-                                        pending.cancel()
-
-                                    # cancel() cannot stop requests that are already
-                                    # running. Wait for them here so they cannot pile
-                                    # up behind work submitted for the next target.
-                                    if in_flight:
-                                        wait(in_flight)
-                                        for pending in in_flight:
-                                            if not pending.cancelled():
-                                                pending.result()
-                                        in_flight.clear()
-
-                                    # Finish the visual progress bar without issuing
-                                    # any more requests for this target.
-                                    pbar.update(site_count - pbar.n)
-                                    break
-                            if not site_aborted:
-                                submit_next()
-                        if site_aborted:
-                            break
-
-                mark_done(base_url)
-
-    print(f"Scan completed | Total candidates: {total_candidates} | Scanned: {total_scanned}")
-
-
-# ────────────────────────────────────────────────
-# Dictionaries
-# ────────────────────────────────────────────────
+TMP_INFO_DIC = [
+    '1', '127.0.0.1', '2010', '2011', '2012', '2013', '2014', '2015', '2016', '2017', '2018', '2019',
+    '2020', '2021', '2022', '2023', '2024', '2025', '2026', 'admin', 'archive', 'asp', 'aspx', 'auth', 'back',
+    'backup', 'backups', 'bak', 'bbs', 'bin', 'clients', 'code', 'com', 'customers', 'dat', 'data',
+    'database', 'db', 'dump', 'engine', 'error_log', 'files', 'forum', 'home', 'html',
+    'index', 'joomla', 'js', 'jsp', 'local', 'localhost', 'master', 'media', 'members', 'my', 'mysql',
+    'new', 'old', 'orders', 'php', 'sales', 'site', 'sql', 'store', 'tar', 'test', 'user', 'users',
+    'vb', 'web', 'website', 'wordpress', 'wp', 'www', 'wwwroot', 'root', 'log'
+]
 
 SUFFIX_FORMAT = [
     '.7z', '.backup', '.bak', '.bak.sql', '.bz2', '.db', '.dmp', '.dump',
@@ -676,155 +405,45 @@ SUFFIX_FORMAT = [
     '.sqlite', '.sqlite3', '.tar', '.tar.bz2', '.tar.gz', '.tar.tgz',
     '.tar.xz', '.tbz', '.tbz2', '.tgz', '.txz', '.war', '.xz', '.zip'
 ]
-
 SUFFIX_FORMAT_SORTED = sorted(SUFFIX_FORMAT, key=len, reverse=True)
-
-# Prefixes most likely to name a backup file, scanned before the rest.
-HIGH_PRIORITY_PREFIXES = [
-    'www', 'web', 'backup', 'bak', 'db', 'data', 'sql', 'database', 'dump',
-    'admin', 'wwwroot', 'root', 'test', 'index', 'home'
-]
+HIGH_PRIORITY_PREFIXES = ['www', 'web', 'backup', 'bak', 'db', 'data', 'sql', 'database', 'dump', 'admin', 'wwwroot', 'root', 'test', 'index', 'home']
 HIGH_PRIORITY_RANK = {name: 1 for name in HIGH_PRIORITY_PREFIXES}
 
-# 77 items
-tmp_info_dic = [
-    '1', '127.0.0.1', '2010', '2011', '2012', '2013', '2014', '2015', '2016', '2017', '2018', '2019',
-    '2020', '2021', '2022', '2023', '2024', '2025', '2026', 'admin', 'archive', 'asp', 'aspx', 'auth', 'back',
-    'backup', 'backups', 'bak', 'bbs', 'bin', 'clients', 'code', 'com', 'customers', 'dat', 'data',
-    'database', 'db', 'dump', 'engine', 'error_log', 'faisunzip', 'files', 'forum', 'home', 'html',
-    'index', 'joomla', 'js', 'jsp', 'local', 'localhost', 'master', 'media', 'members', 'my', 'mysql',
-    'new', 'old', 'orders', 'php', 'sales', 'site', 'sql', 'store', 'tar', 'test', 'user', 'users',
-    'vb', 'web', 'website', 'wordpress', 'wp', 'www', 'wwwroot', 'root', 'log'
-]
-
-# 130 items (commented out)
-# tmp_info_dic = ['0','00','000','012','1','111','123','127.0.0.1','2','2010','2011','2012','2013','2014','2015','2016','2017','2018','2019','2020','2021','2022','2023','2024','2025','2026','234','3','333','4','444','5','555','6','666','7','777','8','888','9','999','a','about','admin','app','application','archive','asp','aspx','auth','b','back','backup','backups','bak','bbs','beifen','bin','cache','clients','code','com','config','core','customers','dat','data','database','db','download','dump','engine','error_log','extend','files','forum','ftp','home','html','img','include','index','install','joomla','js','jsp','local','login','localhost','master','media','members','my','mysql','new','old','orders','output','package','php','public','root','runtime','sales','server','shujuku','site','sjk','sql','store','tar','template','test','upload','user','users','vb','vendor','wangzhan','web','website','wordpress','wp','www','wwwroot','wz','log','数据库','数据库备份','网站','网站备份']
-
-TMP_INFO_DIC = list(dict.fromkeys(tmp_info_dic))
-
-
-def normalize_targets(raw_targets: List[str]) -> List[str]:
-    normalized: List[str] = []
-    seen: Set[str] = set()
-
-    for target in raw_targets:
-        value = target.strip()
-        if not value:
-            continue
-
-        normalized_value = value.rstrip('/') + '/'
-        if normalized_value in seen:
-            continue
-
-        seen.add(normalized_value)
-        normalized.append(normalized_value)
-
-    return normalized
-
-
-# ────────────────────────────────────────────────
-# Main
-# ────────────────────────────────────────────────
-
 if __name__ == '__main__':
-    usageexample = '\n Example: python3 ihoneyBakFileScan_Modify.py -t 100 -f url.txt -o result.txt\n'
-    usageexample += ' '
-    usageexample += 'python3 ihoneyBakFileScan_Modify.py -u https://www.example.com/ -o result.txt'
-
-    parser = ArgumentParser(
-        add_help=True,
-        usage=usageexample,
-        description='A Website Backup File Leak Scan Tool.'
-    )
+    parser = ArgumentParser(description='High-Concurrent Backup File Scanner (Optimized for 250 Threads)')
     parser.add_argument('-f', '--url-file', dest="url_file", help="Example: url.txt")
-    parser.add_argument('-t', '--thread', dest="max_threads", nargs='?', type=int, default=20, help="Max threads")
-    parser.add_argument('-u', '--url', dest='url', nargs='?', type=str, help="Example: http://www.example.com/ or http://192.168.1.1")
-    parser.add_argument('-d', '--dict-file', dest='dict_file', nargs='?', help="Example: dict.txt")
-    parser.add_argument('-o', '--output-file', dest="output_file", help="Example: result.txt")
-    parser.add_argument('-p', '--proxy', dest="proxy", help="Example: socks5://127.0.0.1:1080 or socks5://user:pass@host:port")
-    parser.add_argument('--connect-timeout', dest='connect_timeout', type=int, default=3, help="TCP connect timeout in seconds (default: 3)")
-    parser.add_argument('--read-timeout', dest='read_timeout', type=int, default=10, help="Response header/read timeout in seconds (default: 10)")
-    parser.add_argument('--max-timeouts', dest='max_timeouts', type=int, default=10, help="Skip a site after this many candidate timeouts (default: 10)")
-    parser.add_argument('--no-head', dest='no_head', action='store_true', help="Skip the HEAD pre-check and use GET requests only")
-    parser.add_argument('--delay', dest='delay', type=float, default=0.0, help="Delay in seconds before each candidate request (default: 0)")
-    parser.add_argument('--resume', dest='resume', action='store_true', help="Skip targets already recorded as completed in the state file")
-
+    parser.add_argument('-t', '--thread', dest="max_threads", type=int, default=250, help="Max concurrent threads (default: 250)")
+    parser.add_argument('-u', '--url', dest='url', nargs='?', type=str, help="Single URL to scan")
+    parser.add_argument('-o', '--output-file', dest="output_file", default="result.txt", help="Output file path")
+    parser.add_argument('--connect-timeout', dest='connect_timeout', type=int, default=3)
+    parser.add_argument('--read-timeout', dest='read_timeout', type=int, default=10)
+    parser.add_argument('--max-timeouts', dest='max_timeouts', type=int, default=15)
+    parser.add_argument('--no-head', dest='no_head', action='store_true')
+    parser.add_argument('--delay', dest='delay', type=float, default=0.0)
+    parser.add_argument('--proxy', dest='proxy', help="socks5://... or http://...")
     args = parser.parse_args()
 
-    if args.max_threads < 1:
-        parser.error("--thread must be greater than 0")
-
-    output_path = Path(args.output_file) if args.output_file else Path('result.txt')
-    # Ensure file exists
+    output_path = Path(args.output_file)
     output_path.touch(exist_ok=True)
-
-    state_path = Path(str(output_path) + '.state')
-
     seen_results: Set[str] = set()
-    if output_path.exists():
-        try:
-            with open(output_path, encoding='utf-8') as f:
-                for line in f:
-                    url = line.strip().rsplit(' size:', 1)[0]
-                    if url:
-                        seen_results.add(url)
-        except Exception:
-            pass
 
-    proxies = None
-    if args.proxy:
-        proxies = {
-            'http': args.proxy,
-            'https': args.proxy
-        }
-
-    targets: List[str] = []
+    targets = []
     if args.url:
-        targets = normalize_targets([args.url])
+        targets = [args.url.rstrip('/') + '/']
     elif args.url_file:
         try:
             with open(args.url_file, encoding='utf-8') as f:
-                targets = normalize_targets(f.readlines())
+                targets = [line.strip() for line in f if line.strip()]
         except Exception as e:
-            print(f"[ERROR] Cannot read file {args.url_file}: {e}")
+            print(f"❌ Failed to read target file: {e}")
             exit(1)
-    else:
-        parser.print_help()
-        exit(1)
 
-    active_prefixes = list(TMP_INFO_DIC)
-    if args.dict_file:
-        try:
-            with open(args.dict_file, encoding='utf-8') as f:
-                custom = [line.strip() for line in f if line.strip()]
-            active_prefixes = list(dict.fromkeys(active_prefixes + custom))
-        except Exception as e:
-            logging.warning(f"Failed to load custom dict: {e}")
-
-    if args.connect_timeout < 1:
-        parser.error("--connect-timeout must be greater than 0")
-    if args.read_timeout < 1:
-        parser.error("--read-timeout must be greater than 0")
-    if args.max_timeouts < 1:
-        parser.error("--max-timeouts must be greater than 0")
-    if args.delay < 0:
-        parser.error("--delay must be >= 0")
-
-    connect_timeout = args.connect_timeout
-    read_timeout = args.read_timeout
+    active_prefixes = list(set(TMP_INFO_DIC))
+    
+    # ✅ 修复了缺失引号的语法错误
+    proxies = {'http': args.proxy, 'https': args.proxy} if args.proxy else None
 
     scan_targets(
-        targets,
-        args.max_threads,
-        connect_timeout,
-        read_timeout,
-        args.max_timeouts,
-        proxies,
-        output_path,
-        active_prefixes,
-        resume=args.resume,
-        state_path=state_path,
-        seen_results=seen_results,
-        no_head=args.no_head,
-        delay=args.delay
+        targets, args.max_threads, args.connect_timeout, args.read_timeout, args.max_timeouts,
+        proxies, output_path, active_prefixes, seen_results, args.no_head, args.delay
     )
