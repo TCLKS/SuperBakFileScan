@@ -1,8 +1,4 @@
 # ihoneyBakFileScan_Modify
-
-[![GitHub stars](https://img.shields.io/github/stars/VMsec/ihoneyBakFileScan_Modify?style=social)](https://github.com/VMsec/ihoneyBakFileScan_Modify)
-[![GitHub forks](https://img.shields.io/github/forks/VMsec/ihoneyBakFileScan_Modify?style=social)](https://github.com/VMsec/ihoneyBakFileScan_Modify)
-
 一款多线程批量网站备份文件泄露扫描器。
 
 自动根据域名生成变体字典，扫描常见备份文件（如 .zip、.sql、.bak、.tar.gz 等），优化内存占用，支持代理、自定义字典、进度条显示。
@@ -115,17 +111,7 @@ python3 ihoneyBakFileScan_Modify.py -t 150 -f targets.txt -o result.txt --resume
 
 # 3. 更新历史
 
-2026：新增断点续扫（--resume）、--no-head 纯 GET 模式、--delay 限速、魔数兜底检测、候选优先级排序
-
-2026：fake-useragent\humanize\tqdm by Grok
-
-2023.4.19：添加代理支持（socks5/http）
-
-2022.9.15：更改扫描逻辑，修复大列表内存占用过大（逐站点处理）
-
-2022.6.22：增加结果写入、域名规则、随机 UA（原 fake_headers）、线程池修复死锁
-
-2022.2.8：增加 fuzz 规则、hurry.filesize、大小判断、多线程
+2026.8.27：删除一些没用的功能比如断点续扫等等，优化文件打开连接数和线程池，程序对数以万计目标扫描也不会卡死退出oom，稳定奔放
 
 # 4. 注意事项
 
