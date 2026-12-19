@@ -25,6 +25,52 @@
 | [Go](go/) | [go.mod](go/go.mod) 声明 Go 1.27 | 只用标准库，构建产物是一个可执行文件。规则、判断逻辑和网络层分文件实现 |
 | [Rust](rust/) | Rust stable、Cargo，Edition 2021 | Tokio 管理异步任务，reqwest 复用连接，flate2 处理压缩响应。仓库包含依赖锁文件 |
 
+### 直接下载编译版（Releases）
+
+不想自己编译时，到 [Releases](https://github.com/TCLKS/SuperBakFileScan/releases/latest) 下载对应系统的可执行文件即可。每个版本由 GitHub Actions 自动构建并附带 `SHA256SUMS.txt`。
+
+| 文件名模式 | 适用系统 | 说明 |
+| --- | --- | --- |
+| `superbakfilescan-go-<版本>-linux-amd64` / `-arm64` | Ubuntu、Debian、Kali 等主流 Linux 发行版 | Go 静态链接，不依赖系统库 |
+| `superbakfilescan-go-<版本>-windows-amd64.exe` / `-arm64.exe` | Windows 10 及以上 | 单文件，无需安装 |
+| `superbakfilescan-go-<版本>-darwin-amd64` / `-arm64` | macOS（Intel / Apple Silicon） | 单文件 |
+| `superbakfilescan-rust-<版本>-linux-amd64` | Ubuntu 22.04+、Debian 12+、Kali | 需要系统已安装 `libssl3`（桌面版默认自带） |
+| `superbakfilescan-rust-<版本>-windows-amd64.exe` | Windows 10 及以上 | 单文件 |
+| `superbakfilescan-rust-<版本>-macos-amd64` / `-arm64` | macOS（Intel / Apple Silicon） | 未签名，首次运行见下方说明 |
+| `SuperBakFileScan-<版本>.py` | 任意装有 Python 3.9+ 的系统 | 源码单文件，需 `pip install -r requirements.txt` |
+
+Linux 和 macOS 下载后先加执行权限：
+
+```bash
+chmod +x superbakfilescan-go-2.1.0-linux-amd64
+./superbakfilescan-go-2.1.0-linux-amd64 --version
+```
+
+macOS 从浏览器下载的文件带有隔离属性，若提示无法验证开发者，执行一次 `xattr -d com.apple.quarantine <文件名>` 后再运行。
+
+校验下载文件（Linux / macOS，在同一目录执行）：
+
+```bash
+sha256sum -c SHA256SUMS.txt --ignore-missing
+```
+
+Windows PowerShell：
+
+```powershell
+Get-FileHash .\superbakfilescan-go-2.1.0-windows-amd64.exe -Algorithm SHA256
+```
+
+输出的哈希值应与 `SHA256SUMS.txt` 中对应行一致。
+
+维护者发布新版本时，先把三个实现中的版本号与 `rust/Cargo.toml` 保持一致，再推送版本标签即可触发构建和发布：
+
+```bash
+git tag v2.1.0
+git push origin v2.1.0
+```
+
+也可以在 Actions 页面手动运行 `Build and Release` 工作流：填写 `tag`（如 `v2.1.0`）会发布对应 Release，留空则只构建并保留工作流产物。发布标签必须与 `rust/Cargo.toml` 的版本号一致（`v` 前缀），否则工作流会报错退出。
+
 ### Python
 
 ```bash
