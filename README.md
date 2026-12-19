@@ -210,6 +210,6 @@ Rust 另有 [15 个命令行回放用例](rust/app-cases/)，覆盖版本、帮�
 
 ## 来源与许可
 
-项目源自 [VMsec/ihoneyBakFileScan_Modify](https://github.com/VMsec/ihoneyBakFileScan_Modify)，感谢上游作者和贡献者。
+项目思路灵感及部分代码源自 [VMsec/ihoneyBakFileScan_Modify](https://github.com/VMsec/ihoneyBakFileScan_Modify)，最开始应该是Tools论坛上的源程序，本项目是重构加深版，感谢上游作者和贡献者。
 
 本项目的原创部分采用 [MIT 许可证](LICENSE)。上游代码及第三方组件的授权以各自权利人的声明为准。
