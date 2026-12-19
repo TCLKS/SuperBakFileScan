@@ -1,0 +1,15 @@
+{"name": "version", "args": ["--version"]}
+{"name": "help", "args": ["--help"]}
+{"name": "list-example-com", "args": ["--list-candidates", "-u", "http://example.com/"]}
+{"name": "list-www-example-com", "args": ["--list-candidates", "-u", "www.example.com"]}
+{"name": "list-port-target", "args": ["--list-candidates", "-u", "127.0.0.1:8080"]}
+{"name": "list-edge-path-query", "args": ["--list-candidates", "-u", "example.com/path?x=1#frag"]}
+{"name": "list-edge-scheme-host", "args": ["--list-candidates", "-u", "HTTP://Example.COM:8080/Sub"]}
+{"name": "list-edge-userinfo", "args": ["--list-candidates", "-u", "http://user:pass@example.com/"]}
+{"name": "list-edge-ipv6", "args": ["--list-candidates", "-u", "http://[::1]:8080"]}
+{"name": "list-custom-dict", "args": ["--list-candidates", "-u", "http://example.com/", "-d", "rust/.case-inputs/dict.txt"], "files": {"rust/.case-inputs/dict.txt": "﻿# custom rules\n/www2\nmy-prefix\nWEB-INF/custom.zip\nbackup/special.sql\nhttp://other.example/x.zip\n数据库备份2\nconfig.bak\n"}}
+{"name": "list-url-file", "args": ["--list-candidates", "-f", "rust/.case-inputs/urls.txt"], "files": {"rust/.case-inputs/urls.txt": "﻿# targets\n\nexample.com\nhttp://127.0.0.1:8080/\n"}}
+{"name": "no-targets", "args": []}
+{"name": "missing-url-file", "args": ["-f", "rust/.case-inputs/missing.txt"]}
+{"name": "invalid-int", "args": ["-t", "abc"]}
+{"name": "unknown-option", "args": ["--bogus"]}

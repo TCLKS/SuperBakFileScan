@@ -1,0 +1,50 @@
+usage: SuperBakFileScan [-h] [-u URL] [-f URL_FILE] [-t THREADS]
+                        [-d DICT_FILE] [-o OUTPUT_FILE] [-p PROXY]
+                        [--connect-timeout CONNECT_TIMEOUT]
+                        [--read-timeout READ_TIMEOUT]
+                        [--max-timeouts MAX_TIMEOUTS] [--head-first]
+                        [--no-head] [--delay DELAY]
+                        [--site-workers SITE_WORKERS] [--resume] [--loose]
+                        [--reject-log REJECT_LOG] [--jsonl JSONL] [--no-retry]
+                        [--list-candidates] [-q] [--version]
+
+High-concurrency website backup file scanner (Python / Go / Rust parity
+implementation)
+
+options:
+  -h, --help            show this help message and exit
+  -u, --url URL         Single target URL
+  -f, --url-file URL_FILE
+                        Target URL list file (one per line)
+  -t, --thread THREADS  Max concurrent requests (default: 250)
+  -d, --dict-file DICT_FILE
+                        Custom dictionary file: prefixes or explicit relative
+                        paths per line
+  -o, --output-file OUTPUT_FILE
+                        Result file (default: result.txt)
+  -p, --proxy PROXY     HTTP/SOCKS proxy, e.g. http://127.0.0.1:8080 or
+                        socks5h://127.0.0.1:1080
+  --connect-timeout CONNECT_TIMEOUT
+                        Connect timeout seconds (default: 3)
+  --read-timeout READ_TIMEOUT
+                        Response/read timeout seconds (default: 10)
+  --max-timeouts MAX_TIMEOUTS
+                        Skip a site after this many candidate timeouts
+                        (default: 10)
+  --head-first          Compatibility alias; HEAD pre-check is enabled by
+                        default
+  --no-head             Skip HEAD pre-check and probe with GET Range directly
+  --delay DELAY         Delay in seconds before each candidate request
+                        (default: 0)
+  --site-workers SITE_WORKERS
+                        Number of sites scanned concurrently (default: 32)
+  --resume              Skip targets already completed in <output>.state
+  --loose               Loosen verification (more hits, more false positives)
+  --reject-log REJECT_LOG
+                        Write every rejected candidate with reason to this
+                        file
+  --jsonl JSONL         Also write hits as JSON lines to this file
+  --no-retry            Disable the single connect-level retry
+  --list-candidates     Print generated candidate URLs and exit
+  -q, --quiet           Suppress hit lines and the summary
+  --version             show program's version number and exit

@@ -1,0 +1,5 @@
+bin.name = "superbakfilescan"
+args = ["--list-candidates", "-f", "rust/.case-inputs/urls.txt"]
+status.code = 0
+fs.sandbox = true
+fs.base = "list-url-file.in"

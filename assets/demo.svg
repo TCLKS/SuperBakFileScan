@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-label="SuperBakFileScan command line example">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07111f"/><stop offset="1" stop-color="#0c2038"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="520" rx="16" fill="url(#bg)"/>
+  <rect x="28" y="28" width="1144" height="464" rx="14" fill="#081321" stroke="#234765"/>
+  <rect x="28" y="28" width="1144" height="40" rx="14" fill="#0d2036"/>
+  <rect x="28" y="54" width="1144" height="14" fill="#0d2036"/>
+  <circle cx="54" cy="48" r="6" fill="#ff7a59"/>
+  <circle cx="74" cy="48" r="6" fill="#ffb347"/>
+  <circle cx="94" cy="48" r="6" fill="#35e0c2"/>
+  <text x="116" y="53" font-family="Consolas, 'Courier New', monospace" font-size="14" fill="#8fb2d1">SuperBakFileScan — terminal</text>
+
+  <g font-family="Consolas, 'Courier New', monospace" font-size="15">
+    <text x="52" y="100" fill="#35e0c2">$</text>
+    <text x="70" y="100" fill="#e8f3ff">python SuperBakFileScan.py -f targets.txt -t 250 --jsonl hits.jsonl --reject-log rejects.log</text>
+
+    <text x="52" y="142" fill="#ffb347">[+]</text>
+    <text x="94" y="142" fill="#dcecff">https://www.example.com/WEB-INF.zip</text>
+    <text x="640" y="142" fill="#8fb2d1">size: 2.4 MiB</text>
+    <text x="52" y="170" fill="#ffb347">[+]</text>
+    <text x="94" y="170" fill="#dcecff">https://www.example.com/WEB-INF/web.xml</text>
+    <text x="640" y="170" fill="#8fb2d1">size: 1.8 KiB</text>
+    <text x="52" y="198" fill="#ffb347">[+]</text>
+    <text x="94" y="198" fill="#dcecff">https://www.example.com/.env</text>
+    <text x="640" y="198" fill="#8fb2d1">size: 286 Bytes</text>
+    <text x="52" y="226" fill="#ffb347">[+]</text>
+    <text x="94" y="226" fill="#dcecff">https://www.example.com/backup/database.sql.gz</text>
+    <text x="640" y="226" fill="#8fb2d1">size: 18.7 MiB</text>
+    <text x="52" y="254" fill="#ffb347">[+]</text>
+    <text x="94" y="254" fill="#dcecff">https://www.example.com/site.dat.tar.zst</text>
+    <text x="640" y="254" fill="#8fb2d1">size: 41.3 MiB</text>
+
+    <text x="52" y="300" fill="#35e0c2">[*]</text>
+    <text x="94" y="300" fill="#b9d4ee">Done | sites: 128/128 | candidates: 794752 | scanned: 781936 | hits: 17 | timeouts: 4 | rate: 2541.8 req/s | 307.6s</text>
+
+    <text x="52" y="352" fill="#8fb2d1">result.txt:      url + human-readable size, one hit per line</text>
+    <text x="52" y="378" fill="#8fb2d1">hits.jsonl:      url, size, size_human, verify, content_type</text>
+    <text x="52" y="404" fill="#8fb2d1">rejects.log:     every rejected candidate with verification reason</text>
+    <text x="52" y="430" fill="#8fb2d1">result.txt.state: completed targets, used by --resume</text>
+    <text x="52" y="468" fill="#ffb347">示例输出；仅限合法授权测试使用，严禁非法扫描。</text>
+  </g>
+</svg>

@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="690" viewBox="0 0 1200 690" role="img" aria-label="SuperBakFileScan verification pipeline">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07111f"/><stop offset="1" stop-color="#0b1e35"/>
+    </linearGradient>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+      <path d="M0 0 L7 3 L0 6 Z" fill="#4ea8ff"/>
+    </marker>
+    <marker id="arrg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+      <path d="M0 0 L7 3 L0 6 Z" fill="#35e0c2"/>
+    </marker>
+    <marker id="arrr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+      <path d="M0 0 L7 3 L0 6 Z" fill="#ff7a59"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="690" rx="18" fill="url(#bg)"/>
+  <g font-family="'Segoe UI', 'Microsoft YaHei', Arial, sans-serif">
+    <text x="48" y="52" font-size="28" font-weight="700" fill="#f3f8ff">候选验证流水线</text>
+    <text x="48" y="80" font-size="15" fill="#8fb2d1">先便宜后昂贵、先指纹后内容；任何启发式命中都要通过站点级对照</text>
+
+    <g font-family="Consolas, 'Courier New', monospace" font-size="13">
+      <rect x="48" y="112" width="250" height="74" rx="12" fill="#0e2540" stroke="#2b5c8a"/>
+      <text x="64" y="140" font-size="14" font-weight="700" fill="#dcecff">1. 候选请求</text>
+      <text x="64" y="160" fill="#9fc0de">HEAD 预筛（默认）</text>
+      <text x="64" y="176" fill="#8fb2d1">404 / 指纹相同 / 重定向陷阱 → 拒绝</text>
+
+      <rect x="332" y="112" width="250" height="74" rx="12" fill="#0e2540" stroke="#2b5c8a"/>
+      <text x="348" y="140" font-size="14" font-weight="700" fill="#dcecff">2. Range GET</text>
+      <text x="348" y="160" fill="#9fc0de">bytes=0-1023</text>
+      <text x="348" y="176" fill="#8fb2d1">仅 200/206 进入内容校验</text>
+
+      <rect x="616" y="112" width="250" height="74" rx="12" fill="#0e2540" stroke="#2b5c8a"/>
+      <text x="632" y="140" font-size="14" font-weight="700" fill="#dcecff">3. 站点指纹</text>
+      <text x="632" y="160" fill="#9fc0de">3 个随机后缀探针</text>
+      <text x="632" y="176" fill="#8fb2d1">status / ct / cl / Location / ETag</text>
+
+      <rect x="900" y="112" width="252" height="74" rx="12" fill="#0e2540" stroke="#2b5c8a"/>
+      <text x="916" y="140" font-size="14" font-weight="700" fill="#dcecff">4. 解压与解码</text>
+      <text x="916" y="160" fill="#9fc0de">Content-Encoding: gzip / deflate</text>
+      <text x="916" y="176" fill="#8fb2d1">gzip 压缩的 WAF 也被还原识别</text>
+    </g>
+
+    <line x1="298" y1="149" x2="326" y2="149" stroke="#4ea8ff" stroke-width="2" marker-end="url(#arr)"/>
+    <line x1="582" y1="149" x2="610" y2="149" stroke="#4ea8ff" stroke-width="2" marker-end="url(#arr)"/>
+    <line x1="866" y1="149" x2="894" y2="149" stroke="#4ea8ff" stroke-width="2" marker-end="url(#arr)"/>
+    <path d="M1026 186 V230 H708 V258" fill="none" stroke="#4ea8ff" stroke-width="2" marker-end="url(#arr)"/>
+
+    <g font-family="Consolas, 'Courier New', monospace" font-size="13">
+      <rect x="520" y="264" width="376" height="92" rx="12" fill="#0e2540" stroke="#2b5c8a"/>
+      <text x="538" y="292" font-size="14" font-weight="700" fill="#dcecff">5. 内容分类 classify_body</text>
+      <text x="538" y="314" fill="#9fc0de">魔数后缀 → 必须匹配对应魔数</text>
+      <text x="538" y="332" fill="#9fc0de">SQL 后缀 → 必须命中 SQL 签名（含 MariaDB /*M!）</text>
+      <text x="538" y="348" fill="#9fc0de">HTML / 配置 / .env → 文本启发式与最小字节数</text>
+
+      <rect x="48" y="264" width="396" height="92" rx="12" fill="#0e2540" stroke="#ff7a59"/>
+      <text x="64" y="292" font-size="14" font-weight="700" fill="#ffb347">拒绝路径</text>
+      <text x="64" y="314" fill="#ffd9cb">404/410 · 指纹命中 · 弱 Content-Type</text>
+      <text x="64" y="332" fill="#ffd9cb">HTML 错误页 / 中文 WAF 页 · 空响应</text>
+      <text x="64" y="348" fill="#ffd9cb">catch-all · 同后缀对照相同 · 重定向陷阱</text>
+    </g>
+    <path d="M520 310 H450" fill="none" stroke="#ff7a59" stroke-width="2" marker-end="url(#arrr)"/>
+
+    <path d="M708 356 V398" fill="none" stroke="#35e0c2" stroke-width="2" marker-end="url(#arrg)"/>
+    <g font-family="Consolas, 'Courier New', monospace" font-size="13">
+      <rect x="410" y="404" width="596" height="110" rx="12" fill="#0a1f31" stroke="#35e0c2"/>
+      <text x="428" y="432" font-size="14" font-weight="700" fill="#35e0c2">6. 启发式二次校验（防软 404 / 动态 catch-all）</text>
+      <text x="428" y="454" fill="#b9d4ee">同一后缀发起随机负样本对照；指纹一致或同非弱 Content-Type 有响应体 → catchall_same_suffix</text>
+      <text x="428" y="474" fill="#b9d4ee">空后缀候选（.env / WEB-INF/web.xml）在 catch-all 站点直接拒绝，避免随机文本误报</text>
+      <text x="428" y="494" fill="#b9d4ee">--loose 放宽 ambiguous 后缀；Content-Disposition + 强二进制类型可接受附件</text>
+    </g>
+
+    <path d="M708 514 V552" fill="none" stroke="#35e0c2" stroke-width="2" marker-end="url(#arrg)"/>
+    <rect x="410" y="558" width="596" height="78" rx="12" fill="#0e2540" stroke="#35e0c2"/>
+    <text x="428" y="586" font-family="Consolas, 'Courier New', monospace" font-size="14" font-weight="700" fill="#dcecff">命中确认</text>
+    <text x="428" y="608" font-family="Consolas, 'Courier New', monospace" font-size="12" fill="#9fc0de">大小优先取 Content-Range 总长，否则 Content-Length；URL 去重后写入</text>
+    <text x="428" y="625" font-family="Consolas, 'Courier New', monospace" font-size="12" fill="#35e0c2">result.txt · --jsonl · --reject-log · state</text>
+
+    <g font-family="Consolas, 'Courier New', monospace" font-size="12" fill="#8fb2d1">
+      <rect x="48" y="404" width="328" height="232" rx="12" fill="#0a1a2e" stroke="#2b5c8a"/>
+      <text x="64" y="432" font-size="14" font-weight="700" fill="#dcecff">内置陷阱矩阵（12 种）</text>
+      <text x="64" y="458">clean · catchall_bin · catchall_text</text>
+      <text x="64" y="480">gzip_waf · spa · tiny_head</text>
+      <text x="64" y="502">mislabel_zip · soft404_text</text>
+      <text x="64" y="524">catchall_dynbin · head_liar</text>
+      <text x="64" y="546">sql_mariadb · chunked_zip</text>
+      <text x="64" y="580" fill="#35e0c2">三语言均要求精确命中集合</text>
+      <text x="64" y="602">误报 FP 与漏报 FN 均为 0</text>
+      <text x="64" y="622" fill="#8fb2d1">tests/run_matrix.py</text>
+    </g>
+  </g>
+</svg>

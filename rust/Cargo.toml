@@ -1,0 +1,23 @@
+[package]
+name = "superbakfilescan"
+version = "2.1.0"
+edition = "2021"
+description = "High-concurrency website backup file scanner (Rust implementation)"
+license = "MIT"
+
+[[bin]]
+name = "superbakfilescan"
+path = "src/main.rs"
+
+[dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "signal", "sync", "fs"] }
+reqwest = { version = "0.12", default-features = false, features = ["native-tls", "socks", "stream"] }
+futures-util = "0.3"
+flate2 = "1"
+regex = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

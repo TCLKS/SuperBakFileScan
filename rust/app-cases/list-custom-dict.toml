@@ -1,0 +1,5 @@
+bin.name = "superbakfilescan"
+args = ["--list-candidates", "-u", "http://example.com/", "-d", "rust/.case-inputs/dict.txt"]
+status.code = 0
+fs.sandbox = true
+fs.base = "list-custom-dict.in"
