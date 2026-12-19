@@ -1,79 +1,92 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660" role="img" aria-label="SuperBakFileScan concurrency architecture">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#07111f"/><stop offset="1" stop-color="#0c2038"/>
-    </linearGradient>
-    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
-      <path d="M0 0 L8 3 L0 6 Z" fill="#4ea8ff"/>
-    </marker>
-    <marker id="arrow2" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
-      <path d="M0 0 L8 3 L0 6 Z" fill="#35e0c2"/>
-    </marker>
-  </defs>
-  <rect width="1200" height="660" rx="18" fill="url(#bg)"/>
-  <g font-family="'Segoe UI', 'Microsoft YaHei', Arial, sans-serif">
-    <text x="48" y="54" font-size="28" font-weight="700" fill="#f3f8ff">高并发扫描架构</text>
-    <text x="48" y="82" font-size="15" fill="#8fb2d1">跨站点 round-robin 调度 · 线程/协程级并发 · 连接复用 · 指纹与同后缀对照校验</text>
-
-    <rect x="48" y="118" width="190" height="118" rx="14" fill="#0e2540" stroke="#2b5c8a"/>
-    <text x="143" y="152" text-anchor="middle" font-size="17" font-weight="700" fill="#dcecff">目标输入</text>
-    <text x="143" y="180" text-anchor="middle" font-family="Consolas, monospace" font-size="13" fill="#9fc0de">-u URL / -f file</text>
-    <text x="143" y="202" text-anchor="middle" font-size="13" fill="#9fc0de">http → https 升级</text>
-    <text x="143" y="222" text-anchor="middle" font-size="13" fill="#9fc0de">URL 去重与归一化</text>
-
-    <rect x="292" y="118" width="240" height="118" rx="14" fill="#0e2540" stroke="#2b5c8a"/>
-    <text x="412" y="152" text-anchor="middle" font-size="17" font-weight="700" fill="#dcecff">规则与候选生成</text>
-    <text x="412" y="180" text-anchor="middle" font-family="Consolas, monospace" font-size="13" fill="#9fc0de">107 prefix × 51 suffix</text>
-    <text x="412" y="202" text-anchor="middle" font-family="Consolas, monospace" font-size="13" fill="#9fc0de">328 explicit + 67 path</text>
-    <text x="412" y="224" text-anchor="middle" font-size="13" fill="#9fc0de">域名变体 + 自定义字典</text>
-
-    <rect x="586" y="118" width="250" height="118" rx="14" fill="#0e2540" stroke="#2b5c8a"/>
-    <text x="711" y="152" text-anchor="middle" font-size="17" font-weight="700" fill="#dcecff">站点级预探测</text>
-    <text x="711" y="180" text-anchor="middle" font-family="Consolas, monospace" font-size="13" fill="#9fc0de">random .txt / .zip / .sql</text>
-    <text x="711" y="202" text-anchor="middle" font-size="13" fill="#9fc0de">指纹 · catch-all 判定</text>
-    <text x="711" y="224" text-anchor="middle" font-size="13" fill="#9fc0de">按 site-workers 分批</text>
-
-    <rect x="890" y="118" width="262" height="118" rx="14" fill="#0e2540" stroke="#2b5c8a"/>
-    <text x="1021" y="152" text-anchor="middle" font-size="17" font-weight="700" fill="#dcecff">全局并发调度</text>
-    <text x="1021" y="180" text-anchor="middle" font-family="Consolas, monospace" font-size="13" fill="#9fc0de">max-in-flight = -t 250</text>
-    <text x="1021" y="202" text-anchor="middle" font-size="13" fill="#9fc0de">跨站点 round-robin</text>
-    <text x="1021" y="224" text-anchor="middle" font-size="13" fill="#9fc0de">超时熔断 · Ctrl+C 收敛</text>
-
-    <line x1="238" y1="177" x2="286" y2="177" stroke="#4ea8ff" stroke-width="2" marker-end="url(#arrow)"/>
-    <line x1="532" y1="177" x2="580" y2="177" stroke="#4ea8ff" stroke-width="2" marker-end="url(#arrow)"/>
-    <line x1="836" y1="177" x2="884" y2="177" stroke="#4ea8ff" stroke-width="2" marker-end="url(#arrow)"/>
-
-    <path d="M1021 236 V282 H412 V310" fill="none" stroke="#4ea8ff" stroke-width="2" marker-end="url(#arrow)"/>
-
-    <rect x="48" y="316" width="1104" height="150" rx="16" fill="#0a1a2e" stroke="#2b5c8a"/>
-    <text x="72" y="346" font-size="17" font-weight="700" fill="#dcecff">并发执行层（三个实现语义一致）</text>
-
-    <g font-family="Consolas, monospace">
-      <rect x="72" y="366" width="330" height="76" rx="12" fill="#0e2540" stroke="#35e0c2"/>
-      <text x="90" y="394" font-size="15" font-weight="700" fill="#35e0c2">Python</text>
-      <text x="90" y="418" font-size="12" fill="#b9d4ee">ThreadPoolExecutor + thread-local requests.Session</text>
-      <text x="90" y="434" font-size="12" fill="#8fb2d1">keep-alive · connect retry only · UA pool 53</text>
-    </g>
-    <g font-family="Consolas, monospace">
-      <rect x="426" y="366" width="330" height="76" rx="12" fill="#0e2540" stroke="#4ea8ff"/>
-      <text x="444" y="394" font-size="15" font-weight="700" fill="#4ea8ff">Go</text>
-      <text x="444" y="418" font-size="12" fill="#b9d4ee">stdlib-only net/http worker pool + keep-alive</text>
-      <text x="444" y="434" font-size="12" fill="#8fb2d1">zero third-party modules · single binary</text>
-    </g>
-    <g font-family="Consolas, monospace">
-      <rect x="780" y="366" width="348" height="76" rx="12" fill="#0e2540" stroke="#ffb347"/>
-      <text x="798" y="394" font-size="15" font-weight="700" fill="#ffb347">Rust</text>
-      <text x="798" y="418" font-size="12" fill="#b9d4ee">tokio multi-thread + reqwest connection pool</text>
-      <text x="798" y="434" font-size="12" fill="#8fb2d1">bounded semaphore · async I/O · flate2</text>
-    </g>
-
-    <path d="M412 466 V506" fill="none" stroke="#35e0c2" stroke-width="2" marker-end="url(#arrow2)"/>
-    <rect x="48" y="512" width="1104" height="112" rx="16" fill="#0a1a2e" stroke="#2b5c8a"/>
-    <text x="72" y="542" font-size="17" font-weight="700" fill="#dcecff">响应校验与输出</text>
-    <g font-family="Consolas, monospace" font-size="12" fill="#b9d4ee">
-      <text x="72" y="570">HEAD 预筛 → Range GET 确认 → 指纹 / catch-all / 同后缀负样本 → 魔数 / SQL 签名 / 文本启发式</text>
-      <text x="72" y="592">解压 Content-Encoding → Content-Range 总大小 → Content-Disposition → 结果去重写入 result.txt / JSONL</text>
-      <text x="72" y="612" fill="#8fb2d1">同时可选写入 reject-log 与 resume state；每个站点批处理结束即落盘。</text>
-    </g>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="504" viewBox="0 0 1200 504" role="img" aria-labelledby="title desc">
+<title id="title">Python 主流程与写入时机</title>
+<desc id="desc">准备阶段按批收集站点状态，批内按轮转顺序提交候选。结果和排除原因在处理时写入。整批正常结束之后，才记录未中止的站点。</desc>
+<defs>
+<linearGradient id="base" x1="0" x2="1" y1="0" y2=".7"><stop stop-color="#0b1227"/><stop offset="1" stop-color="#101d34"/></linearGradient>
+<pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.8" fill="#344468" opacity=".52"/></pattern>
+<marker id="mffc366" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1 1 8 5 1 9" stroke="#ffc366" fill="none" stroke-width="1.8"/></marker>
+<marker id="m60e3c1" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1 1 8 5 1 9" stroke="#60e3c1" fill="none" stroke-width="1.8"/></marker>
+<marker id="m8fb9ff" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1 1 8 5 1 9" stroke="#8fb9ff" fill="none" stroke-width="1.8"/></marker>
+<marker id="mb3a4ff" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1 1 8 5 1 9" stroke="#b3a4ff" fill="none" stroke-width="1.8"/></marker>
+<marker id="mff928e" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1 1 8 5 1 9" stroke="#ff928e" fill="none" stroke-width="1.8"/></marker>
+<marker id="m536988" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1 1 8 5 1 9" stroke="#536988" fill="none" stroke-width="1.8"/></marker>
+<marker id="m91a4c5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1 1 8 5 1 9" stroke="#91a4c5" fill="none" stroke-width="1.8"/></marker>
+</defs>
+<rect x="0" y="0" width="1200" height="504" rx="16" fill="url(#base)" stroke="none" stroke-width="1.4"/>
+<rect x="0" y="0" width="1200" height="504" rx="16" fill="url(#dots)" stroke="none" stroke-width="1.4"/>
+<g transform="translate(34 24) scale(1.18)"><path d="M2 7 12 2 22 7 12 12ZM2 12 12 17 22 12M2 17 12 22 22 17" stroke="#ffc366" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text fill="#f2f5ff" x="78" y="47" font-size="23" font-family="'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif" text-anchor="start" font-weight="620">站点准备</text>
+<g transform="translate(420 24) scale(1.18)"><path d="M4 9V6q0-2 2-2h13m-4-3 4 3-4 4M20 15v3q0 2-2 2H5m4 3-4-3 4-4M2 12h1m5 0h1m5 0h1m5 0h1" stroke="#8fb9ff" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text fill="#f2f5ff" x="464" y="47" font-size="23" font-family="'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif" text-anchor="start" font-weight="620">批内调度</text>
+<g transform="translate(821 24) scale(1.18)"><path d="M3 14v6q0 1 1 1h16q1 0 1-1v-6M12 2v14m-5-5 5 5 5-5" stroke="#60e3c1" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text fill="#f2f5ff" x="865" y="47" font-size="23" font-family="'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif" text-anchor="start" font-weight="620">结果与状态</text>
+<path d="M34 69h318" stroke="#2c3c5b" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M34 69h36" stroke="#ffc366" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M420 69h318" stroke="#2c3c5b" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M420 69h36" stroke="#8fb9ff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M821 69h345" stroke="#2c3c5b" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M821 69h36" stroke="#60e3c1" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M49 128v73" stroke="#536988" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m536988)"/>
+<path d="M49 234v73" stroke="#536988" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m536988)"/>
+<path d="M49 340v73" stroke="#536988" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m536988)"/>
+<path d="M435 128v73" stroke="#536988" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m536988)"/>
+<path d="M435 234v73" stroke="#536988" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m536988)"/>
+<path d="M435 340v73" stroke="#536988" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m536988)"/>
+<circle cx="49" cy="114" r="8" fill="#101b31" stroke="#ffc366" stroke-width="2"/>
+<circle cx="49" cy="114" r="3" fill="#ffc366" stroke="none" stroke-width="1"/>
+<text fill="#f2f5ff" x="73" y="121" font-size="21" font-family="'SFMono-Regular',Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" text-anchor="start" font-weight="620">Scanner.__init__</text>
+<text fill="#c0cde3" x="73" y="152" font-size="19" font-family="'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif" text-anchor="start" font-weight="450">输入去重，载入历史结果</text>
+<circle cx="49" cy="220" r="8" fill="#101b31" stroke="#ffc366" stroke-width="2"/>
+<circle cx="49" cy="220" r="3" fill="#ffc366" stroke="none" stroke-width="1"/>
+<text fill="#f2f5ff" x="73" y="227" font-size="21" font-family="'SFMono-Regular',Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" text-anchor="start" font-weight="620">Scanner.run</text>
+<text fill="#c0cde3" x="73" y="258" font-size="19" font-family="'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif" text-anchor="start" font-weight="450">按站点拆分批次</text>
+<circle cx="49" cy="326" r="8" fill="#101b31" stroke="#ffc366" stroke-width="2"/>
+<circle cx="49" cy="326" r="3" fill="#ffc366" stroke="none" stroke-width="1"/>
+<text fill="#f2f5ff" x="73" y="333" font-size="21" font-family="'SFMono-Regular',Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" text-anchor="start" font-weight="620">prepare_site</text>
+<text fill="#c0cde3" x="73" y="364" font-size="19" font-family="'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif" text-anchor="start" font-weight="450">准备站点指纹和候选列表</text>
+<circle cx="49" cy="432" r="8" fill="#101b31" stroke="#ffc366" stroke-width="2"/>
+<circle cx="49" cy="432" r="3" fill="#ffc366" stroke="none" stroke-width="1"/>
+<text fill="#f2f5ff" x="73" y="439" font-size="21" font-family="'SFMono-Regular',Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" text-anchor="start" font-weight="620">SiteState</text>
+<text fill="#c0cde3" x="73" y="470" font-size="19" font-family="'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif" text-anchor="start" font-weight="450">保存站点状态与计数</text>
+<path d="M215 432H364Q381 432 381 415V131Q381 114 398 114H421" stroke="#ffc366" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mffc366)"/>
+<circle cx="435" cy="114" r="8" fill="#101b31" stroke="#8fb9ff" stroke-width="2"/>
+<circle cx="435" cy="114" r="3" fill="#8fb9ff" stroke="none" stroke-width="1"/>
+<text fill="#f2f5ff" x="459" y="121" font-size="21" font-family="'SFMono-Regular',Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" text-anchor="start" font-weight="620">scan_batch</text>
+<text fill="#c0cde3" x="459" y="152" font-size="19" font-family="'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif" text-anchor="start" font-weight="450">轮转选取下一项任务</text>
+<circle cx="435" cy="220" r="8" fill="#101b31" stroke="#8fb9ff" stroke-width="2"/>
+<circle cx="435" cy="220" r="3" fill="#8fb9ff" stroke="none" stroke-width="1"/>
+<text fill="#f2f5ff" x="459" y="227" font-size="21" font-family="'SFMono-Regular',Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" text-anchor="start" font-weight="620">ThreadPoolExecutor</text>
+<text fill="#c0cde3" x="459" y="258" font-size="19" font-family="'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif" text-anchor="start" font-weight="450">任务完成后补充空位</text>
+<circle cx="435" cy="326" r="8" fill="#101b31" stroke="#8fb9ff" stroke-width="2"/>
+<circle cx="435" cy="326" r="3" fill="#8fb9ff" stroke="none" stroke-width="1"/>
+<text fill="#f2f5ff" x="459" y="333" font-size="21" font-family="'SFMono-Regular',Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" text-anchor="start" font-weight="620">check_candidate</text>
+<text fill="#c0cde3" x="459" y="364" font-size="19" font-family="'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif" text-anchor="start" font-weight="450">检查响应状态和元数据</text>
+<circle cx="435" cy="432" r="8" fill="#101b31" stroke="#8fb9ff" stroke-width="2"/>
+<circle cx="435" cy="432" r="3" fill="#8fb9ff" stroke="none" stroke-width="1"/>
+<text fill="#f2f5ff" x="459" y="439" font-size="21" font-family="'SFMono-Regular',Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" text-anchor="start" font-weight="620">_verify_via_get</text>
+<text fill="#c0cde3" x="459" y="470" font-size="19" font-family="'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif" text-anchor="start" font-weight="450">读取样本并判断内容类型</text>
+<rect x="821" y="91" width="345" height="112" rx="9" fill="#252334" stroke="#574331" stroke-width="1.1"/>
+<g transform="translate(838 105) scale(1.18)"><path d="M5 3h9l5 5v13H5ZM14 3v5h5M9 12h6M9 16h4" stroke="#ffc366" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text fill="#ffc366" x="875" y="126" font-size="20" font-family="'SFMono-Regular',Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" text-anchor="start" font-weight="600">&lt;output&gt;.state</text>
+<text fill="#f2f5ff" x="842" y="159" font-size="19" font-family="'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif" text-anchor="start" font-weight="500">批次结束，登记完成的站点</text>
+<text fill="#c0cde3" x="842" y="187" font-size="17" font-family="'SFMono-Regular',Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" text-anchor="start" font-weight="500">_mark_done</text>
+<rect x="821" y="229" width="345" height="112" rx="9" fill="#261e32" stroke="#55374b" stroke-width="1.1"/>
+<g transform="translate(838 243) scale(1.18)"><path d="M5 3h9l5 5v13H5ZM14 3v5h5M9 12h6M9 16h4" stroke="#ff928e" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text fill="#ff928e" x="875" y="264" font-size="20" font-family="'SFMono-Regular',Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" text-anchor="start" font-weight="600">--reject-log</text>
+<text fill="#f2f5ff" x="842" y="297" font-size="19" font-family="'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif" text-anchor="start" font-weight="500">按需写入地址和排除原因</text>
+<text fill="#c0cde3" x="842" y="325" font-size="17" font-family="'SFMono-Regular',Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" text-anchor="start" font-weight="500">_reject</text>
+<rect x="821" y="367" width="345" height="112" rx="9" fill="#0d2931" stroke="#23504f" stroke-width="1.1"/>
+<g transform="translate(838 381) scale(1.18)"><path d="M5 3h9l5 5v13H5ZM14 3v5h5M9 12h6M9 16h4" stroke="#60e3c1" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text fill="#60e3c1" x="875" y="402" font-size="20" font-family="'SFMono-Regular',Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" text-anchor="start" font-weight="600">result.txt · JSONL</text>
+<text fill="#f2f5ff" x="842" y="435" font-size="19" font-family="'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif" text-anchor="start" font-weight="500">按 URL 去重后追加新记录</text>
+<text fill="#c0cde3" x="842" y="463" font-size="17" font-family="'SFMono-Regular',Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" text-anchor="start" font-weight="500">record_hit → ResultWriter</text>
+<path d="M609 114H756Q770 114 770 128V133Q770 147 784 147H815" stroke="#ffc366" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5" marker-end="url(#mffc366)"/>
+<path d="M673 326H754Q770 326 770 310V300Q770 285 785 285H815" stroke="#ff928e" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mff928e)"/>
+<path d="M671 432H750Q761 432 768 427Q775 422 786 422H815" stroke="#60e3c1" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m60e3c1)"/>
 </svg>
