@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+rust/target/
+rust/.tools/
+go/sbfs.exe
+go/sbfs
+result.txt
+*.state

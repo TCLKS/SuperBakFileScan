@@ -1,0 +1,68 @@
+{
+  "schema": "rust-anything-cases/1",
+  "original": {
+    "runtime": "python Python 3.15.3"
+  },
+  "cases": {
+    "help": {
+      "digest": "0c4f113f908d1537d8cf0d2965b08c67ff33ae2917aa1f395c02fe0d41db69ee",
+      "wild": []
+    },
+    "invalid-int": {
+      "digest": "c46994497b6a34cf99ce72a0ae759cf87f2a8820d320c8f68675dcae79a53dea",
+      "wild": []
+    },
+    "list-custom-dict": {
+      "digest": "1b076b2661a646938cfbfbbf3e28e5a29acee7c7aac6d0c83a1558caf8df1e99",
+      "wild": []
+    },
+    "list-edge-ipv6": {
+      "digest": "af9252d0e84f3ee2452a10646f4791f3ef224bd2a8c52152f7ac66cb9b7fbdf6",
+      "wild": []
+    },
+    "list-edge-path-query": {
+      "digest": "234492a2dd322eca097d59d92c2be81df5e8acf8466420180ddbff2f1a76f6ab",
+      "wild": []
+    },
+    "list-edge-scheme-host": {
+      "digest": "2044fccb3281f368d62cb24502fcb1767de58906d1cb3ef03759db7e33b87777",
+      "wild": []
+    },
+    "list-edge-userinfo": {
+      "digest": "f927c8884a4c5c2d628779510b53e0be78bf0bf73648d4cf724f2681a71490ea",
+      "wild": []
+    },
+    "list-example-com": {
+      "digest": "d51497e3804ffdfd8b1b219ba8e1a9512cfbd96f7da8070ecb4314e501530b9d",
+      "wild": []
+    },
+    "list-port-target": {
+      "digest": "bae754878704b325cf7dcff2681b92592f6ba42a8c039994315c1e2c7e448532",
+      "wild": []
+    },
+    "list-url-file": {
+      "digest": "de8842e60d57b94443fd8a2450d1d0f92e204f2b1052f1b82a4fe6bc992992a0",
+      "wild": []
+    },
+    "list-www-example-com": {
+      "digest": "2c6b3643c5909ed4b29b2c31ddda56a135380e7602e18aadc93e06b8d34fc947",
+      "wild": []
+    },
+    "missing-url-file": {
+      "digest": "b7fc7740a67bc29b5db4588aadc238e3e953aa85a064d708a6a4121d33914b84",
+      "wild": []
+    },
+    "no-targets": {
+      "digest": "62a3b038d12d250e3968cc9e0912eac415153169b1f8aed3780b302549e67c7b",
+      "wild": []
+    },
+    "unknown-option": {
+      "digest": "efeccb3c86dd0f88fb79d9833b75d2ef4dd56d808d6d3639e45ba45dc460b375",
+      "wild": []
+    },
+    "version": {
+      "digest": "3f5a2b766292893cde1b2974254a22d2858dfeee6111e16b49076b782525efcf",
+      "wild": []
+    }
+  }
+}

@@ -1,0 +1,10 @@
+usage: SuperBakFileScan [-h] [-u URL] [-f URL_FILE] [-t THREADS]
+                        [-d DICT_FILE] [-o OUTPUT_FILE] [-p PROXY]
+                        [--connect-timeout CONNECT_TIMEOUT]
+                        [--read-timeout READ_TIMEOUT]
+                        [--max-timeouts MAX_TIMEOUTS] [--head-first]
+                        [--no-head] [--delay DELAY]
+                        [--site-workers SITE_WORKERS] [--resume] [--loose]
+                        [--reject-log REJECT_LOG] [--jsonl JSONL] [--no-retry]
+                        [--list-candidates] [-q] [--version]
+SuperBakFileScan: error: argument -t/--thread: invalid int value: 'abc'

@@ -1,0 +1,8 @@
+﻿# custom rules
+/www2
+my-prefix
+WEB-INF/custom.zip
+backup/special.sql
+http://other.example/x.zip
+数据库备份2
+config.bak

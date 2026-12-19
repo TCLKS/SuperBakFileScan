@@ -1,0 +1,4 @@
+bin.name = "superbakfilescan"
+args = ["-t", "abc"]
+status.code = 2
+fs.sandbox = true

@@ -1,0 +1,4 @@
+bin.name = "superbakfilescan"
+args = ["--list-candidates", "-u", "example.com/path?x=1#frag"]
+status.code = 0
+fs.sandbox = true

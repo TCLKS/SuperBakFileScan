@@ -1,0 +1,4 @@
+bin.name = "superbakfilescan"
+args = ["--list-candidates", "-u", "127.0.0.1:8080"]
+status.code = 0
+fs.sandbox = true

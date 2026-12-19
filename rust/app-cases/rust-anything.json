@@ -1,0 +1,26 @@
+{
+  "schema": "rust-anything/app-cases@1",
+  "name": "superbakfilescan",
+  "run": [
+    "python",
+    "SuperBakFileScan.py"
+  ],
+  "timeout_secs": 30,
+  "recorded": [
+    "version",
+    "help",
+    "list-example-com",
+    "list-www-example-com",
+    "list-port-target",
+    "list-edge-path-query",
+    "list-edge-scheme-host",
+    "list-edge-userinfo",
+    "list-edge-ipv6",
+    "list-custom-dict",
+    "list-url-file",
+    "no-targets",
+    "missing-url-file",
+    "invalid-int",
+    "unknown-option"
+  ]
+}
